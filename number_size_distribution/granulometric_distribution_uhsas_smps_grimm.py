@@ -49,10 +49,8 @@ T_VAR = 'T_CABIN'
 base_dir = "/home/erthalcordeirol/Documents/SILEX/"
 
 # %% ----------------------- dictionaries and lists
-all_flights = ['as250019', 'as250020', 'as250021', 'as250022', 'as250023',
-               'as250026', 'as250027', 'as250028', 'as250029', 'as250030', 'as250031']
-all_dates = ['20250715', '20250717', '20250718', '20250719', '20250722',
-             '20250726', '20250727', '20250729', '20250731', '20250802', '20250803']
+all_flights = ['as250019', 'as250020', 'as250021', 'as250022', 'as250023','as250026', 'as250027', 'as250028', 'as250029', 'as250030', 'as250031']
+all_dates = ['20250715', '20250717', '20250718', '20250719', '20250722', '20250726', '20250727', '20250729', '20250731', '20250802', '20250803']
 
 bins_SMPS = [
     10.71, 11.10, 11.55, 12.00, 12.40, 12.85, 13.35, 13.85, 14.35, 14.85,
@@ -137,11 +135,11 @@ def load_flight(flight):
         vn = "number_size_distribution" if "number_size_distribution" in ds else "dNdlogDp"
         dn = "diameter" if "diameter" in ds else "Dp"
         dp_raw, N_raw = ds[dn].values, ds[vn].values
-        m = dp_raw >= 0 #slice smps
+        m = dp_raw >= 40 #slice smps
         dp_s, N_s = dp_raw[m], N_raw[:, m]
 
     # UHSAS from memory, >= 80 nm
-    u = ds_uhsas_dict[key].sel(Dp=slice(80, None))
+    u = ds_uhsas_dict[key].sel(Dp=slice(150, None))
     # GRIMM from memory, from the 3rd bin (optional)
     g = ds_GRIMM_dict[key].isel(Dp=slice(2, None)) if key in ds_GRIMM_dict else None
 
@@ -567,26 +565,28 @@ df_clusters = pd.DataFrame({
 
 # SMPS scan indices per flight, per plume type
 CAMPAIGN = { 
-    "Local": { # Didn't use F23 and F28 because there weren't measurements done there
-        "as250026": [26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55], #,22, 23, 24, 26, 27 #, 50, 51,52,53,54,55,56,57],#,[22, 23, 24, 26, 27, 36, 37, 38, 38, 39,40],
-        "as250020": [44,47,51],
-        "as250021": [57, 59],
-        "as250022": [34,38,40,49],
-        "as250028": [12,26,27,30,38] # not sure if it's a plume or not
+    "Local_1": # Didn't use F23 and F28 because there weren't measurements done there
+        {"as250026":  [22,23,24,25,26,27]}, # [26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55],,22, 23, 24, 26, 27 #, 50,51,52,53,54,55,56,57],#,[22, 23, 24, 26, 27, 36, 37, 38, 38, 39,40],
+    "Local_2": # Didn't use F23 and F28 because there weren't measurements done there
+       { "as250026": [40,41,42]},
+        "Local_3":  # Didn't use F23 and F28 because there weren't measurements done there
+            {"as250026": [48,49,50,51,52,53,54,55]},
+    # "LRT": {
+    #     "as250019":  [23, 24, 57, 59, 60, 61, 62, 63, 64, 65, 66, 67]}, 
+    #     "as250021": [4,5,6,7],
+    #     "as250027": [16,17,19,20,21,22,23,24,25,30,31,32],#15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32
+    #     "as250030": [18,19,20,21],
+    #     "as250031": [26,48,49]
 
-    },
-    "LRT": {
-        "as250019":  [23, 24, 63, 64, 65, 66, 67], 
-        "as250021": [4,5,6,7],
-        "as250027": [16,17,19,20,21,22,23,24,25,30,31,32],#15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32
-        "as250031": [26,48,49]
-
-    },
-}
+    }
+    
 
 # case studies for panels (a) and (b)
-CASE_LOCAL = ("as250028", CAMPAIGN["Local"]["as250028"])
-CASE_LRT   = ("as250027", CAMPAIGN["LRT"]["as250027"])
+CASE_LOCAL_1 = ("as250026", CAMPAIGN["Local_1"]["as250026"])
+CASE_LOCAL_2 = ("as250026", CAMPAIGN["Local_2"]["as250026"])
+CASE_LOCAL_3 = ("as250026", CAMPAIGN["Local_3"]["as250026"])
+
+# CASE_LRT   = ("as250027", CAMPAIGN["LRT"]["as250027"])
 
 D_MIN_MEAN = 80    # nm, lower limit for the mean diameter (UHSAS only)
 NORMALISE  = False    # panel (c): each scan divided by its own UHSAS peak
@@ -605,7 +605,7 @@ if ds_GRIMM_dict:
 else:
     G_G = None          
 
-for fl, sc in [CASE_LOCAL, CASE_LRT]:
+for fl, sc in [CASE_LOCAL_1, CASE_LOCAL_2, CASE_LOCAL_3]:
     F = load_flight(fl)
     print(fl, "t_g is None:", F["t_g"] is None)
     if F["t_g"] is not None:
@@ -624,15 +624,23 @@ plt.rcParams.update({
 
 # ---------------- compute ----------------
 cases = [
-    dict(tag="(a)", label=f"Local plume – Flight {CASE_LOCAL[0][-2:]}", d=case_stats(*CASE_LOCAL)),
-    dict(tag="(b)", label=f"LRT plume – Flight {CASE_LRT[0][-2:]}",     d=case_stats(*CASE_LRT)),
+    dict(tag="(a)", d=case_stats(*CASE_LOCAL_1)),
+    dict(tag="(b)", d=case_stats(*CASE_LOCAL_2)),
+    dict(tag="(c)", d=case_stats(*CASE_LOCAL_3)),
+
 ]
 camp = {k: campaign_stats(k) for k in CAMPAIGN}
 
 print("\n=== Case studies ===")
-for c_ in cases:
-    print(f"{c_['label']}: {len(c_['d']['scans'])} scans, {c_['d']['n_uhsas']} UHSAS sweeps, "
-          f"{c_['d']['n_grimm']} Grimm sweeps, GMD(>={D_MIN_MEAN:.0f} nm) = {c_['d']['d_mean']:.0f} nm")
+# for c_ in cases:
+#     print(f"{c_['label']}: {len(c_['d']['scans'])} scans, {c_['d']['n_uhsas']} UHSAS sweeps, "
+#           f"{c_['d']['n_grimm']} Grimm sweeps, GMD(>={D_MIN_MEAN:.0f} nm) = {c_['d']['d_mean']:.0f} nm")
+
+local_1 = ', '.join(map(str, CASE_LOCAL_1[1]))
+local_2 = ', '.join(map(str, CASE_LOCAL_2[1]))
+local_3 = ', '.join(map(str, CASE_LOCAL_3[1]))
+
+
 
 # ---------------- plotting helpers ----------------
 def style_x(ax):
@@ -671,21 +679,21 @@ def draw_case(ax, case):
     ax.fill_between(d["dp_u"], np.clip(d["u_mean"] - d["u_sem"], 0, None),
                     d["u_mean"] + d["u_sem"], color=C_UHSAS, alpha=0.20, lw=0)
 
-    ax.plot(d["dp_u"], d["u_mean"], color=C_UHSAS, lw=1.8,
+    ax.plot(d["dp_u"], d["u_mean"], color=C_UHSAS, lw=5,
             label=f"UHSAS mean ± SEM (1 Hz, n={d['n_uhsas']})")
-    ax.plot(d["dp_s"], d["s_mean"], color=C_SMPS, lw=1.8,
+    ax.plot(d["dp_s"], d["s_mean"], color=C_SMPS, lw=5,
             label="SMPS mean ± SEM")
 
     if d.get("g_mean") is not None:
         ax.fill_between(d["dp_g"], np.clip(d["g_mean"] - d["g_sem"], 0, None),
                         d["g_mean"] + d["g_sem"], color=C_GRIMM, alpha=0.20, lw=0)
-        ax.plot(d["dp_g"], d["g_mean"], color=C_GRIMM, lw=1.8,
-                label=f"Grimm mean ± SEM (1 Hz, n={d['n_grimm']})")
+        ax.plot(d["dp_g"], d["g_mean"], color=C_GRIMM, lw=5,
+            label=f"Grimm mean ± SEM (1 Hz, n={d['n_grimm']})")
 
     # Mode marker + line
-    ax.plot(dp_mode, y_mode, marker="D", markersize=6.5, color=C_TXT,
-            markeredgecolor="white", markeredgewidth=0.8, linestyle="None", zorder=6)
-    ax.axvline(dp_mode, color=C_TXT, ls="--", lw=1.3, label=rf"Mode = {dp_mode:.0f} nm")
+    # ax.plot(dp_mode, y_mode, marker="D", markersize=6.5, color=C_TXT,
+    #         markeredgecolor="white", markeredgewidth=0.8, linestyle="None", zorder=6)
+    # ax.axvline(dp_mode, color=C_TXT, ls="--", lw=1.3, label=rf"Mode = {dp_mode:.0f} nm")
 
     style_x(ax)
     ax.set_xscale("log")
@@ -693,7 +701,7 @@ def draw_case(ax, case):
     ax.set_ylim(bottom=0)
     ax.set_ylabel(r"dN/dlogD$_p$ (cm$^{-3}$)")
     ax.legend(frameon=False, loc="upper right", fontsize=8, handlelength=1.5)
-    ax.text(0.02, 0.95, f"{case['tag']} {case['label']}", transform=ax.transAxes,
+    ax.text(0.02, 0.95, f"{case['tag']}", transform=ax.transAxes,
             ha="left", va="top", color=C_TXT, fontweight="bold", fontsize=10)
     ax.set_xlabel("Particle diameter (nm)")
 
@@ -701,15 +709,18 @@ def draw_case(ax, case):
 # ---------------- figure ----------------
 fig = plt.figure(figsize=(15, 4))
 
-plt.suptitle("Comparison of aerosol number size distribution between a fresh \n and a long range transported plume",y=1.1)
+plt.suptitle("Comparison of aerosol number size distribution",y=1.1)
+plt.figtext(0,-0.2, f"SMPS Scans:\n Plume 1: {local_1}\n Plume 2: {local_2}\n Plume 3: {local_3}", ha="left", fontsize=10)
 
-gs = GridSpec(1, 2, figure=fig, wspace=0.27, hspace=1.5)
+gs = GridSpec(1, 3, figure=fig, wspace=0.27, hspace=1.5)
 ax_a = fig.add_subplot(gs[0, 0])
 ax_b = fig.add_subplot(gs[0, 1], sharex=ax_a)
-# ax_c = fig.add_subplot(gs[:, 1])
+ax_c = fig.add_subplot(gs[0, 2])
 
 draw_case(ax_a, cases[0])
 draw_case(ax_b, cases[1])
+draw_case(ax_c, cases[2])
+
 # plt.setp(ax_a.get_xticklabels(), visible=False)
 
 
@@ -720,19 +731,19 @@ plt.show()
 
          
 # %% test
-key = ('as250019', '20250715')
-u = ds_uhsas_dict[key].sel(Dp=slice(80, None))     # UHSAS from 80 nm
-g = ds_GRIMM_dict[key].isel(Dp=slice(2, None))     # GRIMM from the 3rd bin
+# key = ('as250019', '20250715')
+# u = ds_uhsas_dict[key].sel(Dp=slice(80, None))     # UHSAS from 80 nm
+# g = ds_GRIMM_dict[key].isel(Dp=slice(2, None))     # GRIMM from the 3rd bin
 
-fig, ax = plt.subplots(figsize=(7, 5))
-ax.plot(u['Dp'], u['dNdlogDp'].mean('time'), label='UHSAS')
-ax.plot(g['Dp'], g['dNdlogDp'].mean('time'), label='GRIMM')
-ax.set_xscale('log')
-ax.set_yscale('log')
-ax.set_xlabel('Dp (nm)')
-ax.set_ylabel('dN/dlogDp (cm$^{-3}$, STP)')
-ax.legend()
-plt.show()
+# fig, ax = plt.subplots(figsize=(7, 5))
+# ax.plot(u['Dp'], u['dNdlogDp'].mean('time'), label='UHSAS')
+# ax.plot(g['Dp'], g['dNdlogDp'].mean('time'), label='GRIMM')
+# ax.set_xscale('log')
+# ax.set_yscale('log')
+# ax.set_xlabel('Dp (nm)')
+# ax.set_ylabel('dN/dlogDp (cm$^{-3}$, STP)')
+# ax.legend()
+# plt.show()
 
 # %% check if dndlogdp for smps is correct
 
@@ -756,3 +767,66 @@ plt.show()
 # print('integrated / file total: median', np.nanmedian(ratio),
 #       '5-95%', np.nanpercentile(ratio, [5, 95]))
 
+# %% ---- F26-style panels for all Local and all LRT plumes
+# Run after the main script (uses load_flight, CAMPAIGN, draw_case).
+
+def pooled_case(name):
+    """Like case_stats, but pooling the selected scans of every flight in a group."""
+    data = {k: [] for k in ("s", "u", "g")}
+    dp, n_scans, flights = {}, 0, []
+
+    for flight, scans in CAMPAIGN[name].items():
+        F = load_flight(flight)
+        scans = [i for i in scans
+                 if 0 <= i < len(F["t_s0"]) and not np.isnan(F["N_s"][i]).all()]
+        if not scans:
+            continue
+        n_scans += len(scans)
+        flights.append(flight)
+        data["s"].append(F["N_s"][scans])
+        dp["s"] = F["dp_s"]
+
+        for inst in ("u", "g"):                      # 1 Hz data inside the scan windows
+            t = F[f"t_{inst}"]
+            if t is None:
+                continue
+            m = np.zeros(t.size, dtype=bool)
+            for i in scans:
+                m |= (t >= F["t_s0"][i]) & (t <= F["t_s1"][i])
+            if m.any():
+                data[inst].append(F[f"N_{inst}"][m])
+                dp[inst] = F[f"dp_{inst}"]
+
+    out = dict(n_scans=n_scans, flights=flights, g_mean=None, n_grimm=0)
+    for inst, blocks in data.items():
+        if not blocks:
+            continue
+        Y = np.vstack(blocks)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            mean = np.nanmean(Y, axis=0)
+            std = np.nanstd(Y, axis=0)
+        n = np.isfinite(Y).sum(axis=0)
+        out[f"dp_{inst}"] = dp[inst]
+        out[f"{inst}_mean"] = mean
+        out[f"{inst}_sem"] = std / np.sqrt(np.maximum(n, 1))
+        out["n_uhsas" if inst == "u" else "n_grimm" if inst == "g" else "n_smps"] = len(Y)
+    return out
+
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+
+for ax, tag, name in zip(axes, ["(a)", "(b)"], ["Local", "LRT"]):
+    d = pooled_case(name)
+    draw_case(ax, dict(tag=tag, d=d))
+
+    # mode and number concentration from the mean SMPS distribution
+    mode = d["dp_s"][np.nanargmax(d["s_mean"])]
+    N = np.nansum(d["s_mean"] * np.gradient(np.log10(d["dp_s"])))
+    ax.set_title(f"{name}: mode {mode:.0f} nm, N = {N:.0f} cm$^{{-3}}$ (SMPS)", fontsize=10)
+    print(f"{name}: {d['n_scans']} scans from {', '.join(d['flights'])}; "
+          f"mode = {mode:.0f} nm; N = {N:.0f} cm-3")
+
+fig.suptitle("Mean aerosol number size distribution: Local vs LRT plumes")
+fig.tight_layout()
+plt.show()
